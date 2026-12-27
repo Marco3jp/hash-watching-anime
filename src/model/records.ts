@@ -4,6 +4,7 @@ import type {
   Database,
   Deletion,
   Episode,
+  EpisodeSource,
   MemoBlock,
   MemoBody,
   Page,
@@ -102,6 +103,7 @@ export function createEpisode(
     airedOn: input.airedOn,
     duration: null,
     appearances: [],
+    source: null,
     createdAt: stamp,
     updatedAt: stamp,
   };
@@ -368,6 +370,16 @@ export function updateEpisode(
   if (patch.label !== undefined) episode.label = patch.label.trim();
   if (patch.airedOn !== undefined) episode.airedOn = patch.airedOn;
   if (patch.duration !== undefined) episode.duration = patch.duration;
+  touch(episode);
+}
+
+export function setEpisodeSource(
+  db: Database,
+  episodeId: string,
+  source: EpisodeSource | null,
+): void {
+  const episode = mustFind(db.episodes, episodeId);
+  episode.source = source;
   touch(episode);
 }
 

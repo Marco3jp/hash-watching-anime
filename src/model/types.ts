@@ -99,6 +99,15 @@ export interface Episode extends PageFields {
    * 空ならシーズンの characters を出す。
    */
   appearances: Appearance[];
+  /** 視聴ページから作った話の、見ていた場所。手で作った話は null。前の版の話には無いので、読むときに null で埋める */
+  source: EpisodeSource | null;
+}
+
+export interface EpisodeSource {
+  /** 視聴ページの URL。同じ URL から2本作らないためにも使う */
+  url: string | null;
+  /** 視聴ページでの作品名。シーズンの題名と同じとは限らない */
+  workTitle: string;
 }
 
 export interface Character extends PageFields {

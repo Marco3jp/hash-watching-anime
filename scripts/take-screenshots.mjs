@@ -297,12 +297,20 @@ async function main() {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
 
-    // シーズン未定の話。第2話をシーズンから外して撮る
+    // 視聴ページから作った話。もう一度開いても増えないことも確かめる
     console.log("  撮影中: episode-no-season");
-    await page.goto(`${baseUrl}/episodes/${second.id}`);
-    await page.getByRole("button", { name: "から外す" }).click();
-    await page.getByRole("textbox", { name: "入れるシーズン" }).fill("中二病");
-    await page.getByRole("listbox").waitFor();
+    const newEpisode = `${baseUrl}/episodes/new?${new URLSearchParams({
+      title: "追憶の…楽園喪失（パラダイス・ロスト）",
+      label: "第8話",
+      work: "中二病でも恋がしたい！戀",
+      url: "https://animestore.docomo.ne.jp/animestore/sc_d_pc?partId=00000008",
+    })}`;
+    await page.goto(newEpisode);
+    await page.waitForURL((url) => url.pathname !== "/episodes/new");
+    const madeUrl = page.url();
+    await page.goto(newEpisode);
+    await page.waitForURL((url) => url.pathname !== "/episodes/new");
+    if (page.url() !== madeUrl) throw new Error("同じ視聴ページから話が2本できた");
     await settle(page);
     const noSeasonDest = join(screenshotsDir, "episode-no-season.png");
     await page.screenshot({ path: noSeasonDest, fullPage: true });
