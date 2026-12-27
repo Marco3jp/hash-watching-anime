@@ -7,18 +7,44 @@ import {
   createTerm,
 } from "../../model/records.ts";
 import type { SeasonUnit } from "../../model/types.ts";
-import { episodesIn, seasonsByRecent, seriesByRecent } from "../../model/views.ts";
-import { paths, pathOf, hashName, unitLabel } from "../paths.ts";
+import {
+  episodesIn,
+  episodesWithoutSeason,
+  seasonsByRecent,
+  seriesByRecent,
+} from "../../model/views.ts";
+import { pageName, paths, pathOf, hashName, unitLabel } from "../paths.ts";
 import { JumpSuggest } from "../components/JumpSuggest.tsx";
 import { UnitToggle } from "../components/UnitToggle.tsx";
 import { useDatabase, useStore } from "../store.ts";
 
 export function HomePage() {
   const db = useDatabase();
+  const looseEpisodes = episodesWithoutSeason(db);
 
   return (
     <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-12">
+        {/* シーズンからは辿れないので、ここに並べる */}
+        {looseEpisodes.length === 0 ? null : (
+          <section>
+            <h2 className="text-2xl font-semibold">シーズン未定の話</h2>
+            <ul className="mt-6 divide-y divide-line border-y border-line">
+              {looseEpisodes.map((episode) => (
+                <li key={episode.id}>
+                  <Link
+                    to={paths.episode(episode.id)}
+                    className="group block px-1 py-3 hover:bg-surface"
+                  >
+                    <span className="font-medium text-theme group-hover:text-theme-dark">
+                      {pageName(episode)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {/* シリーズはシーズンの面から作るので、ここには作る欄を置かない。無ければ見出しごと出さない */}
         {db.series.length === 0 ? null : (
           <section>

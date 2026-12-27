@@ -257,6 +257,28 @@ describe("v1 から v2 への移行", () => {
   });
 });
 
+describe("v3 から v4 への移行", () => {
+  it("v3 のデータをそのまま v4 のキーへ移す", () => {
+    const storage = new MemoryStorage();
+    const db = buildExample();
+    for (const [name, key] of Object.entries(storageKeys)) {
+      storage.setItem(key.replace(/v4$/, "v3"), JSON.stringify(db[name as keyof typeof db]));
+    }
+    const store = new PageStore(storage);
+    expect(store.getStatus()).toEqual({ kind: "ok", migratedFrom: 3 });
+    expect(store.getSnapshot()).toEqual(db);
+    expect(JSON.parse(storage.getItem(storageKeys.episodes)!)).toEqual(db.episodes);
+  });
+
+  it("シーズン未定の話を保存して読み直せる", () => {
+    const storage = new MemoryStorage();
+    const episode = new PageStore(storage).update((db) =>
+      createEpisode(db, { seasonId: null, title: "題名", label: "第1話", airedOn: null }),
+    );
+    expect(new PageStore(storage).getSnapshot().episodes).toEqual([episode]);
+  });
+});
+
 describe("exportJson と parseExport", () => {
   it("書き出した JSON を読むと、同じ id のまま戻る", () => {
     const db = buildExample();

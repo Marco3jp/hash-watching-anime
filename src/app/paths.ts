@@ -45,12 +45,11 @@ export function hashName(page: Pick<Page, "title">): string {
   return /^[#＃]/.test(page.title) ? page.title : `#${page.title}`;
 }
 
-/** 話は「第1話 題名」。シリーズとシーズンは「#題名」。キャラクターと用語は題名だけ */
+/** 話は「第1話 題名」。話数も題名も空なら「題名なし」。シリーズとシーズンは「#題名」。キャラクターと用語は題名だけ */
 export function pageName(page: Page): string {
   if (page.kind === "series" || page.kind === "season") return hashName(page);
-  return page.kind === "episode" && page.label
-    ? `${page.label} ${page.title}`
-    : page.title;
+  if (page.kind !== "episode") return page.title;
+  return [page.label, page.title].filter(Boolean).join(" ") || "題名なし";
 }
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];

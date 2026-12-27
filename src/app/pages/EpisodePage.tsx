@@ -4,8 +4,10 @@ import {
   addAppearance,
   addSeasonCharacter,
   createCharacter,
+  createSeason,
   deleteEpisode,
   removeAppearance,
+  setEpisodeSeason,
   updateAppearance,
   updateEpisode,
 } from "../../model/records.ts";
@@ -39,8 +41,8 @@ export function EpisodePage() {
   const db = useDatabase();
   const episode = db.episodes.find((item) => item.id === id);
   if (!episode) return <Missing what="この話" />;
-  const season = db.seasons.find((item) => item.id === episode.seasonId);
-  if (!season) return <Missing what="この話のシーズン" />;
+  const season = db.seasons.find((item) => item.id === episode.seasonId) ?? null;
+  if (!season && episode.seasonId !== null) return <Missing what="この話のシーズン" />;
   return <EpisodeView key={episode.id} db={db} episode={episode} season={season} />;
 }
 
@@ -51,7 +53,7 @@ function EpisodeView({
 }: {
   db: Database;
   episode: Episode;
-  season: Season;
+  season: Season | null;
 }) {
   const store = useStore();
   const navigate = useNavigate();
@@ -84,11 +86,11 @@ function EpisodeView({
                       {hashName(place.series)}
                     </Link>
                   ))
-                ) : (
+                ) : season ? (
                   <PageLinkToSeason season={season} className="max-w-full truncate font-semibold">
                     {hashName(season)}
                   </PageLinkToSeason>
-                )}
+                ) : null}
                 <div className="w-24 shrink-0">
                   <InlineText
                     label="話数"
@@ -123,12 +125,16 @@ function EpisodeView({
                 onTitlePaste={onNamePaste}
               />
             </div>
-            <ConflictWarning ids={panel.collapsed ? [episode.id, season.id] : [episode.id]} />
+            <ConflictWarning ids={panel.collapsed && season ? [episode.id, season.id] : [episode.id]} />
             <CopyMenu page={episode} />
             <DeleteButton
               message={`「${pageName(episode)}」を消す`}
               onDelete={() => {
                 store.update((draft) => deleteEpisode(draft, episode.id));
+                if (!season) {
+                  navigate(paths.home);
+                  return;
+                }
                 const target = openSeason(store.getSnapshot(), season.id);
                 navigate(
                   target.kind === "episode" ? paths.episode(target.id) : paths.season(season.id),
@@ -148,9 +154,9 @@ function EpisodeView({
       side={
         <>
           <SideBlock title="シーズン">
-            <PageLinkToSeason season={season}>{hashName(season)}</PageLinkToSeason>
+            <EpisodeSeason db={db} episode={episode} season={season} />
           </SideBlock>
-          {panel.collapsed ? null : (
+          {panel.collapsed || !season ? null : (
             <SideBlock title="前後の話">
               <Neighbor caption="前" episode={panel.previous} />
               <Neighbor caption="次" episode={panel.next} />
@@ -164,9 +170,12 @@ function EpisodeView({
           <SideBlock title="キャラクター">
             <EpisodeCharacters db={db} episode={episode} season={season} />
           </SideBlock>
-          <SideBlock title="用語">
-            <SeasonTerms db={db} season={season} />
-          </SideBlock>
+          {/* 用語はシーズンの用語集に入れるので、シーズンが決まるまで出さない */}
+          {season ? (
+            <SideBlock title="用語">
+              <SeasonTerms db={db} season={season} />
+            </SideBlock>
+          ) : null}
         </>
       }
     />
@@ -223,6 +232,48 @@ function DateText({ date, withYear = false }: { date: string; withYear?: boolean
   );
 }
 
+/** 入っているシーズン。未定なら、話の側からシーズンを選ぶか、作って入れる */
+function EpisodeSeason({
+  db,
+  episode,
+  season,
+}: {
+  db: Database;
+  episode: Episode;
+  season: Season | null;
+}) {
+  const store = useStore();
+  if (season) {
+    return (
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1">
+          <PageLinkToSeason season={season}>{hashName(season)}</PageLinkToSeason>
+        </span>
+        <RemoveButton
+          label={`${season.title} から外す`}
+          onClick={() => store.update((draft) => setEpisodeSeason(draft, episode.id, null))}
+        />
+      </div>
+    );
+  }
+  return (
+    <PageSuggest
+      label="入れるシーズン"
+      placeholder="シーズンに入れる"
+      pages={db.seasons}
+      hintOf={(item) => item.aliases.join("、") || undefined}
+      onPick={(item) => store.update((draft) => setEpisodeSeason(draft, episode.id, item.id))}
+      onCreate={(title) =>
+        store.update((draft) => {
+          const created = createSeason(draft, { title, unit: "serial" });
+          setEpisodeSeason(draft, episode.id, created.id);
+        })
+      }
+      createLabel={(text) => `「${text}」をシーズンとして作って入れる`}
+    />
+  );
+}
+
 /** 話が1本の single でも、シーズンの面を直接開く */
 function PageLinkToSeason({
   season,
@@ -260,12 +311,12 @@ function EpisodeCharacters({
 }: {
   db: Database;
   episode: Episode;
-  season: Season;
+  season: Season | null;
 }) {
   const store = useStore();
   const characterById = new Map(db.characters.map((item) => [item.id, item]));
   const appeared = new Set(episode.appearances.map((item) => item.characterId));
-  const rosterRest = season.characters.filter(
+  const rosterRest = (season?.characters ?? []).filter(
     (item) => !appeared.has(item.characterId) && characterById.has(item.characterId),
   );
 
@@ -275,7 +326,7 @@ function EpisodeCharacters({
   const createAndAppear = (title: string) =>
     store.update((draft) => {
       const character = createCharacter(draft, { title });
-      addSeasonCharacter(draft, season.id, { characterId: character.id });
+      if (season) addSeasonCharacter(draft, season.id, { characterId: character.id });
       addAppearance(draft, episode.id, { characterId: character.id });
     });
 

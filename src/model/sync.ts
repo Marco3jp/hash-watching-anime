@@ -90,7 +90,7 @@ export function mergeForSync(local: Database, remote: Database, base: SyncBase):
     }
   }
 
-  // 話はシーズンが無いと開けない。残る話があるシーズンを片方が消したら、そのシーズンも競合にして残す
+  // 話は、入れたシーズンが見つからないと開けない。残る話があるシーズンを片方が消したら、そのシーズンも競合にして残す
   keepSeasonOfEpisodes(toLocal, mine, conflicted, false);
   keepSeasonOfEpisodes(toRemote, theirs, conflicted, true);
 
@@ -123,7 +123,7 @@ export function mergeForSync(local: Database, remote: Database, base: SyncBase):
 }
 
 /**
- * シーズンの無い話を片付ける。
+ * seasonId のシーズンが無くなった話を片付ける。シーズン未定（null）の話はそのまま残す。
  * その側にシーズンのページがあれば、シーズンを残して競合にする。無ければ話を外す。
  * ドライブ側で外すときは消した印を残し、ほかの端末からも外れるようにする。
  * 手元で外すときは印を残さない。ドライブにはまだ残っているので、印を残すと次の同期でドライブから消してしまう。
@@ -135,7 +135,7 @@ function keepSeasonOfEpisodes(
   markRemoved: boolean,
 ): void {
   for (const entry of [...out.values()]) {
-    if (entry.kind !== "episode" || isDeletion(entry)) continue;
+    if (entry.kind !== "episode" || isDeletion(entry) || entry.seasonId === null) continue;
     const season = out.get(entry.seasonId);
     if (season && !isDeletion(season)) continue;
     const ownSeason = own.get(entry.seasonId);
