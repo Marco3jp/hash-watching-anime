@@ -7,6 +7,7 @@ export const paths = {
   settings: "/settings",
   series: (id: string) => `/series/${id}`,
   season: (id: string) => `/seasons/${id}`,
+  newEpisode: "/episodes/new",
   episode: (id: string) => `/episodes/${id}`,
   character: (id: string) => `/characters/${id}`,
   term: (id: string) => `/terms/${id}`,

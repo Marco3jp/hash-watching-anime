@@ -1,4 +1,5 @@
 import { normalizeBlock } from "./body.ts";
+import { webUrl } from "./newEpisode.ts";
 import { emptyDatabase } from "./records.ts";
 import {
   allStorageKeys,
@@ -11,7 +12,17 @@ import {
   type MigrationStep,
   type VersionedData,
 } from "./migrate.ts";
-import type { Character, Database, Deletion, Episode, Page, Season, Series, Term } from "./types.ts";
+import type {
+  Character,
+  Database,
+  Deletion,
+  Episode,
+  EpisodeSource,
+  Page,
+  Season,
+  Series,
+  Term,
+} from "./types.ts";
 
 /**
  * 保存先は LocalStorage。Sparkling Journey と同じく、種類ごとに1キーへ配列を置く。
@@ -331,7 +342,7 @@ function toDatabase(data: VersionedData): Database {
 
 /**
  * 本文の行は、前の版だと type（text か timecode）で時刻の有無を分けていた。
- * 話の長さ duration と、シーズンの用語集 terms は、前の版には無い。
+ * 話の長さ duration と視聴ページ source、シーズンの用語集 terms は、前の版には無い。
  * どれも版は上げず、読むときにいまの形へ直す。
  */
 function normalizeDatabase(db: Database): Database {
@@ -364,7 +375,14 @@ function normalizeEpisode(episode: Episode): Episode {
       typeof duration === "number" && Number.isFinite(duration) && duration > 0
         ? duration
         : null,
+    source: normalizeSource(episode.source),
   };
+}
+
+function normalizeSource(source: Partial<EpisodeSource> | null | undefined): EpisodeSource | null {
+  const url = webUrl(source?.url);
+  const workTitle = typeof source?.workTitle === "string" ? source.workTitle : "";
+  return url !== null || workTitle ? { url, workTitle } : null;
 }
 
 /** 読み込みで数えるページの配列。消した印は数えない */

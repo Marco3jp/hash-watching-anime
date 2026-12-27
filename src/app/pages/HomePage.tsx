@@ -26,9 +26,14 @@ export function HomePage() {
     <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-12">
         {/* シーズンからは辿れないので、ここに並べる */}
-        {looseEpisodes.length === 0 ? null : (
-          <section>
+        <section>
+          <div className="flex items-center justify-between gap-3">
             <h2 className="text-2xl font-semibold">シーズン未定の話</h2>
+            <Link to={paths.newEpisode} className="btn">
+              新しい話
+            </Link>
+          </div>
+          {looseEpisodes.length === 0 ? null : (
             <ul className="mt-6 divide-y divide-line border-y border-line">
               {looseEpisodes.map((episode) => (
                 <li key={episode.id}>
@@ -39,12 +44,17 @@ export function HomePage() {
                     <span className="font-medium text-theme group-hover:text-theme-dark">
                       {pageName(episode)}
                     </span>
+                    {episode.source?.workTitle ? (
+                      <span className="mt-0.5 block truncate text-xs text-muted">
+                        {episode.source.workTitle}
+                      </span>
+                    ) : null}
                   </Link>
                 </li>
               ))}
             </ul>
-          </section>
-        )}
+          )}
+        </section>
         {/* シリーズはシーズンの面から作るので、ここには作る欄を置かない。無ければ見出しごと出さない */}
         {db.series.length === 0 ? null : (
           <section>

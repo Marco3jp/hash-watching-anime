@@ -11,6 +11,7 @@ import {
   updateAppearance,
   updateEpisode,
 } from "../../model/records.ts";
+import { seasonCandidates } from "../../model/newEpisode.ts";
 import type { Character, Database, Episode, Season } from "../../model/types.ts";
 import { airedOnCandidates, buildEpisodeSidePanel, openSeason } from "../../model/views.ts";
 import { BodyEditor } from "../components/BodyEditor.tsx";
@@ -156,6 +157,13 @@ function EpisodeView({
           <SideBlock title="シーズン">
             <EpisodeSeason db={db} episode={episode} season={season} />
           </SideBlock>
+          {episode.source?.url ? (
+            <SideBlock title="視聴ページ">
+              <a href={episode.source.url} target="_blank" rel="noreferrer" className="link text-sm">
+                {episode.source.workTitle || new URL(episode.source.url).host}
+              </a>
+            </SideBlock>
+          ) : null}
           {panel.collapsed || !season ? null : (
             <SideBlock title="前後の話">
               <Neighbor caption="前" episode={panel.previous} />
@@ -232,6 +240,9 @@ function DateText({ date, withYear = false }: { date: string; withYear?: boolean
   );
 }
 
+/** 作品名は長いことがあるので、折り返して高さを伸ばす */
+const candidateClass = "btn h-auto min-h-9 w-full justify-start py-1.5 text-left whitespace-normal";
+
 /** 入っているシーズン。未定なら、話の側からシーズンを選ぶか、作って入れる */
 function EpisodeSeason({
   db,
@@ -256,21 +267,38 @@ function EpisodeSeason({
       </div>
     );
   }
+  const put = (item: Season) =>
+    store.update((draft) => setEpisodeSeason(draft, episode.id, item.id));
+  const createAndPut = (title: string) =>
+    store.update((draft) => {
+      const created = createSeason(draft, { title, unit: "serial" });
+      setEpisodeSeason(draft, episode.id, created.id);
+    });
+  // 視聴ページでの作品名に当たるシーズンを、打たなくても入れられるように出す
+  const workTitle = episode.source?.workTitle ?? "";
+  const candidates = seasonCandidates(db, workTitle);
   return (
-    <PageSuggest
-      label="入れるシーズン"
-      placeholder="シーズンに入れる"
-      pages={db.seasons}
-      hintOf={(item) => item.aliases.join("、") || undefined}
-      onPick={(item) => store.update((draft) => setEpisodeSeason(draft, episode.id, item.id))}
-      onCreate={(title) =>
-        store.update((draft) => {
-          const created = createSeason(draft, { title, unit: "serial" });
-          setEpisodeSeason(draft, episode.id, created.id);
-        })
-      }
-      createLabel={(text) => `「${text}」をシーズンとして作って入れる`}
-    />
+    <div className="space-y-2">
+      {candidates.map((item) => (
+        <button key={item.id} type="button" onClick={() => put(item)} className={candidateClass}>
+          {hashName(item)} に入れる
+        </button>
+      ))}
+      {workTitle && candidates.length === 0 ? (
+        <button type="button" onClick={() => createAndPut(workTitle)} className={candidateClass}>
+          「{workTitle}」を作って入れる
+        </button>
+      ) : null}
+      <PageSuggest
+        label="入れるシーズン"
+        placeholder="シーズンに入れる"
+        pages={db.seasons}
+        hintOf={(item) => item.aliases.join("、") || undefined}
+        onPick={put}
+        onCreate={createAndPut}
+        createLabel={(text) => `「${text}」をシーズンとして作って入れる`}
+      />
+    </div>
   );
 }
 
