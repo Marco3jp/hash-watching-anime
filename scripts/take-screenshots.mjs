@@ -336,6 +336,31 @@ async function main() {
     await page.screenshot({ path: homeNoSeasonDest, fullPage: true });
     console.log(`  保存完了: ${homeNoSeasonDest}`);
 
+    // 拡張機能のメニュー。拡張機能は読み込まず、chrome の API を差し替えて Vite から開く
+    console.log("  撮影中: extension-popup");
+    const popup = await context.newPage();
+    await popup.setViewportSize({ width: 320, height: 240 });
+    await popup.addInitScript(() => {
+      window.chrome = {
+        storage: { local: { get: async () => ({}) } },
+        tabs: {
+          query: async () => [{ id: 1 }],
+          sendMessage: async () => ({
+            work: "中二病でも恋がしたい！戀",
+            label: "第8話",
+            title: "追憶の…楽園喪失（パラダイス・ロスト）",
+          }),
+        },
+      };
+    });
+    await popup.goto(`${baseUrl}/extension/popup.html`);
+    await popup.getByRole("button", { name: "第8話" }).waitFor();
+    await popup.waitForLoadState("networkidle");
+    const popupDest = join(screenshotsDir, "extension-popup.png");
+    await popup.screenshot({ path: popupDest, fullPage: true });
+    await popup.close();
+    console.log(`  保存完了: ${popupDest}`);
+
     // 保存したデータを読めないときの画面。キャラクターのキーだけ壊して撮る
     console.log("  撮影中: broken");
     await page.emulateMedia({ colorScheme: "dark" });
