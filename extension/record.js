@@ -1,5 +1,5 @@
 /**
- * 視聴ページのつくりを chrome.storage.local に記録する。
+ * メニューの「記録する」をオンにしている間、視聴ページのつくりを chrome.storage.local に記録する。
  *
  * dアニメストア側のエラー収集に混ざらないよう、次を守る。
  * - console を使わない。例外は外へ投げず、記録の中に残す
@@ -80,6 +80,8 @@
   async function record(delay) {
     try {
       if (!isPlayer()) return;
+      const recording = "setting:recording";
+      if ((await chrome.storage.local.get(recording))[recording] !== true) return;
       let page;
       try {
         page = snapshot();

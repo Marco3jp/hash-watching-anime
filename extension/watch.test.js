@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { episodeInputOf } from "../src/model/newEpisode.ts";
 import { newEpisodeUrl, watchUrlOf } from "./watch.js";
 
+const appUrl = "https://example.com/app/";
 const player = "https://animestore.docomo.ne.jp/animestore/sc_d_pc";
 
 describe("watchUrlOf", () => {
@@ -24,8 +25,8 @@ describe("newEpisodeUrl", () => {
       label: "#1",
       title: "題名 50%+?",
     };
-    const opened = new URL(newEpisodeUrl(watched));
-    expect(opened.pathname).toMatch(/\/episodes\/new$/);
+    const opened = new URL(newEpisodeUrl(appUrl, watched));
+    expect(opened.origin + opened.pathname).toBe(`${appUrl}episodes/new`);
     expect(episodeInputOf(opened.searchParams)).toEqual({
       title: watched.title,
       label: watched.label,

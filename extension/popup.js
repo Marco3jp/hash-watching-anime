@@ -1,6 +1,60 @@
-const count = document.getElementById("count");
-const save = document.getElementById("save");
-const clear = document.getElementById("clear");
+import { appUrlOf, readSettings, saveAppUrl, saveRecording } from "./settings.js";
+
+const byId = (id) => document.getElementById(id);
+
+/**
+ * 再生中の話を、開いている全部のタブに聞いて集める。
+ * 再生画面はツールバーの無いポップアップで開くので、いま見ているタブだけでは見つからない
+ */
+async function findPlaying() {
+  const tabs = await chrome.tabs.query({});
+  const found = await Promise.all(
+    tabs.map((tab) =>
+      chrome.tabs.sendMessage(tab.id, { type: "playing" }).then(
+        (episode) => (episode ? [{ playerId: tab.id, episode }] : []),
+        // open.js の入っていないタブ
+        () => [],
+      ),
+    ),
+  );
+  return found.flat();
+}
+
+async function showPlaying() {
+  const playing = await findPlaying();
+  byId("playing").hidden = playing.length === 0;
+  byId("episodes").replaceChildren(
+    ...playing.map(({ playerId, episode }) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      const work = document.createElement("small");
+      work.textContent = episode.work;
+      button.append([episode.label, episode.title].filter(Boolean).join(" "), work);
+      button.addEventListener("click", async () => {
+        await chrome.runtime.sendMessage({ type: "open", playerId, episode }).catch(() => undefined);
+        window.close();
+      });
+      const item = document.createElement("li");
+      item.append(button);
+      return item;
+    }),
+  );
+}
+
+async function showSettings() {
+  const { appUrl, recording } = await readSettings();
+  byId("app-url").value = appUrl;
+  byId("recording").checked = recording;
+}
+
+byId("app-url").addEventListener("change", async (event) => {
+  const appUrl = appUrlOf(event.target.value);
+  // 読めないものは保存せず、前の値に戻す
+  if (appUrl !== null) await saveAppUrl(appUrl);
+  await showSettings();
+});
+
+byId("recording").addEventListener("change", (event) => saveRecording(event.target.checked));
 
 async function readLog() {
   const items = await chrome.storage.local.get(null);
@@ -10,14 +64,14 @@ async function readLog() {
     .map((key) => ({ key, entry: items[key] }));
 }
 
-async function show() {
+async function showLog() {
   const log = await readLog();
-  count.textContent = `${log.length} 件`;
-  save.disabled = log.length === 0;
-  clear.disabled = log.length === 0;
+  byId("count").textContent = `${log.length} 件`;
+  byId("save").disabled = log.length === 0;
+  byId("clear").disabled = log.length === 0;
 }
 
-save.addEventListener("click", async () => {
+byId("save").addEventListener("click", async () => {
   const log = await readLog();
   const text = JSON.stringify(log.map((item) => item.entry), null, 2);
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
@@ -28,10 +82,12 @@ save.addEventListener("click", async () => {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 });
 
-clear.addEventListener("click", async () => {
+byId("clear").addEventListener("click", async () => {
   if (!window.confirm("記録を消す")) return;
   await chrome.storage.local.remove((await readLog()).map((item) => item.key));
-  await show();
+  await showLog();
 });
 
-void show();
+void showPlaying();
+void showSettings();
+void showLog();

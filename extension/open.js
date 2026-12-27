@@ -1,9 +1,11 @@
 /**
- * 再生画面に出た作品名、話数、題名を background.js へ渡す。
+ * 再生画面に出た作品名、話数、題名を background.js へ渡す。popup.js に聞かれたら、いまの話を返す。
  * record.js と同じく、console を使わず、例外を投げず、ページを書き換えない
  */
 (() => {
   let sent = "";
+  /** いま再生している話。題名が出るまでは null */
+  let playing = null;
 
   function text(info, name) {
     return (info.querySelector(name)?.textContent ?? "").trim();
@@ -19,9 +21,8 @@
     const title = text(info, ".backInfoTxt3");
     if (!work && !title) return;
     sent = partId;
-    chrome.runtime
-      .sendMessage({ type: "watching", href: location.href, work, label, title })
-      .catch(() => undefined);
+    playing = { href: location.href, work, label, title };
+    chrome.runtime.sendMessage({ type: "watching", episode: playing }).catch(() => undefined);
   }
 
   function safeCheck() {
@@ -37,6 +38,9 @@
   // URL の変化では動かず、題名が差し替わったときにだけ見る
   const observer = new MutationObserver((records) => {
     if (records.some((record) => record.target.parentElement?.closest("#backInfo"))) safeCheck();
+  });
+  chrome.runtime.onMessage.addListener((message, _sender, reply) => {
+    if (message?.type === "playing") reply(playing);
   });
   observer.observe(document, { childList: true, subtree: true });
   safeCheck();
