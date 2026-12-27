@@ -297,6 +297,19 @@ async function main() {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
 
+    // 手で作った話に視聴ページを付けると、同じ話を再生したときにその話が開く
+    await page.goto(`${baseUrl}/episodes/${second.id}`);
+    const watchUrl = page.getByRole("textbox", { name: "視聴ページの URL" });
+    await watchUrl.fill(
+      "https://animestore.docomo.ne.jp/animestore/ci_pc?workId=00000&partId=00000002",
+    );
+    await watchUrl.press("Enter");
+    await page.goto(
+      `${baseUrl}/episodes/new?url=${encodeURIComponent("https://animestore.docomo.ne.jp/animestore/sc_d_pc?partId=00000002")}`,
+    );
+    await page.waitForURL((url) => url.pathname !== "/episodes/new");
+    if (!page.url().endsWith(second.id)) throw new Error("視聴ページを付けた話が開かない");
+
     // 視聴ページから作った話。もう一度開いても増えないことも確かめる
     console.log("  撮影中: episode-no-season");
     const newEpisode = `${baseUrl}/episodes/new?${new URLSearchParams({
