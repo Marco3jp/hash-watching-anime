@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
   "name": "#watching_anime",
-  "description": "dアニメストアの視聴ページのつくりを、この端末の中に記録する。",
-  "version": "0.1.0",
+  "description": "dアニメストアで話を再生すると、その話の実況ページを開く。",
+  "version": "0.2.0",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "unlimitedStorage"],
   "action": { "default_popup": "popup.html" },
+  "background": { "service_worker": "background.js", "type": "module" },
   "content_scripts": [
     {
       "matches": [
@@ -13,6 +14,11 @@
         "https://animestore.docomo.ne.jp/animestore/renewal/*"
       ],
       "js": ["record.js"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": ["https://animestore.docomo.ne.jp/animestore/sc_*"],
+      "js": ["open.js"],
       "run_at": "document_end"
     }
   ]
