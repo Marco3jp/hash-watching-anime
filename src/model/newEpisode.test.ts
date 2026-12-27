@@ -3,10 +3,11 @@ import {
   episodeInputOf,
   findEpisodeBySource,
   seasonCandidates,
+  setWatchUrl,
   startEpisode,
-  webUrl,
+  watchUrlOf,
 } from "./newEpisode.ts";
-import { createSeason, emptyDatabase, setEpisodeSeason } from "./records.ts";
+import { createEpisode, createSeason, emptyDatabase, setEpisodeSeason } from "./records.ts";
 import { exportJson, parseExport } from "./storage.ts";
 
 const url = "https://animestore.docomo.ne.jp/animestore/sc_d_pc?partId=10153001";
@@ -38,12 +39,52 @@ describe("episodeInputOf", () => {
   });
 });
 
-describe("webUrl", () => {
+describe("watchUrlOf", () => {
   it("http と https だけを通す", () => {
-    expect(webUrl(url)).toBe(url);
-    expect(webUrl("javascript:alert(1)")).toBeNull();
-    expect(webUrl("/episodes/1")).toBeNull();
-    expect(webUrl(null)).toBeNull();
+    expect(watchUrlOf(url)).toBe(url);
+    expect(watchUrlOf("javascript:alert(1)")).toBeNull();
+    expect(watchUrlOf("/episodes/1")).toBeNull();
+    expect(watchUrlOf(null)).toBeNull();
+  });
+
+  it("dアニメストアで同じ話を指す URL を、1つの形に揃える", () => {
+    const base = "https://animestore.docomo.ne.jp/animestore";
+    for (const same of [
+      `${base}/sc_d_pc?partId=10153001&startPosition=60`,
+      `${base}/sc_pc?playlistId=9&partId=10153001`,
+      `${base}/ci_pc?workId=10153&partId=10153001`,
+      `${base}/cd?partId=10153001#top`,
+    ]) {
+      expect(watchUrlOf(same)).toBe(url);
+    }
+  });
+
+  it("話を指していない URL と、ほかのサイトの URL は変えない", () => {
+    const work = "https://animestore.docomo.ne.jp/animestore/ci_pc?workId=10153";
+    expect(watchUrlOf(work)).toBe(work);
+    const other = "https://example.com/watch?partId=1&t=60";
+    expect(watchUrlOf(other)).toBe(other);
+  });
+});
+
+describe("setWatchUrl", () => {
+  it("手で作った話に付けると、視聴ページから見つかる", () => {
+    const db = emptyDatabase();
+    const episode = createEpisode(db, { seasonId: null, title: "", label: "", airedOn: null });
+    setWatchUrl(db, episode.id, `${url}&startPosition=60`);
+    expect(episode.source).toEqual({ url, workTitle: "" });
+    expect(findEpisodeBySource(db, url)?.id).toBe(episode.id);
+    setWatchUrl(db, episode.id, "");
+    expect(episode.source).toBeNull();
+  });
+
+  it("URL を外しても作品名は残り、読めない文字列では変えない", () => {
+    const db = emptyDatabase();
+    const episode = startEpisode(db, input);
+    setWatchUrl(db, episode.id, "メモ");
+    expect(episode.source?.url).toBe(url);
+    setWatchUrl(db, episode.id, "");
+    expect(episode.source).toEqual({ url: null, workTitle: input.workTitle });
   });
 });
 

@@ -11,7 +11,7 @@ import {
   updateAppearance,
   updateEpisode,
 } from "../../model/records.ts";
-import { seasonCandidates } from "../../model/newEpisode.ts";
+import { seasonCandidates, setWatchUrl } from "../../model/newEpisode.ts";
 import type { Character, Database, Episode, Season } from "../../model/types.ts";
 import { airedOnCandidates, buildEpisodeSidePanel, openSeason } from "../../model/views.ts";
 import { BodyEditor } from "../components/BodyEditor.tsx";
@@ -157,13 +157,22 @@ function EpisodeView({
           <SideBlock title="シーズン">
             <EpisodeSeason db={db} episode={episode} season={season} />
           </SideBlock>
-          {episode.source?.url ? (
-            <SideBlock title="視聴ページ">
+          <SideBlock title="視聴ページ">
+            {episode.source?.url ? (
               <a href={episode.source.url} target="_blank" rel="noreferrer" className="link text-sm">
                 {episode.source.workTitle || new URL(episode.source.url).host}
               </a>
-            </SideBlock>
-          ) : null}
+            ) : null}
+            <InlineText
+              label="視聴ページの URL"
+              value={episode.source?.url ?? ""}
+              placeholder="URL"
+              onCommit={(value) =>
+                store.update((draft) => setWatchUrl(draft, episode.id, value))
+              }
+              className="text-xs text-muted"
+            />
+          </SideBlock>
           {panel.collapsed || !season ? null : (
             <SideBlock title="前後の話">
               <Neighbor caption="前" episode={panel.previous} />

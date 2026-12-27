@@ -1,5 +1,5 @@
 import { normalizeBlock } from "./body.ts";
-import { webUrl } from "./newEpisode.ts";
+import { watchUrlOf } from "./newEpisode.ts";
 import { emptyDatabase } from "./records.ts";
 import {
   allStorageKeys,
@@ -380,7 +380,7 @@ function normalizeEpisode(episode: Episode): Episode {
 }
 
 function normalizeSource(source: Partial<EpisodeSource> | null | undefined): EpisodeSource | null {
-  const url = webUrl(source?.url);
+  const url = watchUrlOf(source?.url);
   const workTitle = typeof source?.workTitle === "string" ? source.workTitle : "";
   return url !== null || workTitle ? { url, workTitle } : null;
 }

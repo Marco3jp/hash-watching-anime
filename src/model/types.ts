@@ -99,7 +99,7 @@ export interface Episode extends PageFields {
    * 空ならシーズンの characters を出す。
    */
   appearances: Appearance[];
-  /** 視聴ページから作った話の、見ていた場所。手で作った話は null。前の版の話には無いので、読むときに null で埋める */
+  /** 見ていた場所。視聴ページから作った話には初めから入り、手で作った話には後から付けられる。無ければ null。前の版の話には無いので、読むときに null で埋める */
   source: EpisodeSource | null;
 }
 
