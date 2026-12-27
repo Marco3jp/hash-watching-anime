@@ -9,10 +9,11 @@ import {
   deleteSeason,
   moveEpisode,
   nextSortKey,
+  setEpisodeSeason,
   updateCharacter,
 } from "./records.ts";
 import { hasExactName, matchedName, searchPages, suggestPages } from "./search.ts";
-import { episodesIn } from "./views.ts";
+import { buildEpisodeSidePanel, episodesIn, episodesWithoutSeason, mentionsOf } from "./views.ts";
 
 const missingSeasonId = "無いシーズン";
 const firstTitle = "邂逅の…邪王真眼";
@@ -43,6 +44,74 @@ describe("createEpisode", () => {
     expect(() =>
       createEpisode(db, { seasonId: missingSeasonId, title: "", label: "", airedOn: null }),
     ).toThrow();
+  });
+});
+
+describe("シーズン未定の話", () => {
+  function loose() {
+    const found = example();
+    const episode = createEpisode(found.db, {
+      seasonId: null,
+      title: "題名",
+      label: "第3話",
+      airedOn: null,
+    });
+    return { ...found, episode };
+  }
+
+  it("シーズン無しで作れて、サイドパネルを組める", () => {
+    const { db, episode } = loose();
+    expect(episodesWithoutSeason(db).map((item) => item.id)).toEqual([episode.id]);
+    expect(buildEpisodeSidePanel(db, episode.id)).toMatchObject({
+      season: null,
+      collapsed: false,
+      previous: null,
+      next: null,
+      characters: [],
+      terms: [],
+      places: [],
+    });
+  });
+
+  it("後からシーズンの最後に入れられ、外すと未定に戻る", () => {
+    const { db, tv1, episode } = loose();
+    setEpisodeSeason(db, episode.id, tv1.id);
+    expect(episodesIn(db, tv1.id).at(-1)?.id).toBe(episode.id);
+    expect(episodesWithoutSeason(db)).toEqual([]);
+    setEpisodeSeason(db, episode.id, null);
+    expect(episode.seasonId).toBeNull();
+    expect(episodesIn(db, tv1.id).some((item) => item.id === episode.id)).toBe(false);
+  });
+
+  it("同じシーズンを選び直しても並びは変わらない", () => {
+    const { db, tv1, first } = example();
+    const before = { ...first };
+    setEpisodeSeason(db, first.id, tv1.id);
+    expect(first).toEqual(before);
+  });
+
+  it("無いシーズンには入れられない", () => {
+    const { db, episode } = loose();
+    expect(() => setEpisodeSeason(db, episode.id, missingSeasonId)).toThrow();
+    expect(episode.seasonId).toBeNull();
+  });
+
+  it("ほかの未定の話とは並べ替えない", () => {
+    const { db, episode } = loose();
+    const other = createEpisode(db, { seasonId: null, title: "", label: "", airedOn: null });
+    const keys = [episode.sortKey, other.sortKey];
+    moveEpisode(db, episode.id, 1);
+    expect([episode.sortKey, other.sortKey]).toEqual(keys);
+  });
+
+  it("本文のリンクから辿れる", () => {
+    const { db, rikka, episode } = loose();
+    episode.body = {
+      blocks: [
+        { id: "b", at: "01:00", writtenAt: null, runs: [{ text: "六花", pageId: rikka.id }] },
+      ],
+    };
+    expect(mentionsOf(db, rikka.id)).toContainEqual({ episode, season: null, times: ["01:00"] });
   });
 });
 

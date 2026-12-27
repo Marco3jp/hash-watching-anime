@@ -79,7 +79,8 @@ export function createSeason(
 export function createEpisode(
   db: Database,
   input: {
-    seasonId: string;
+    /** null はシーズン未定 */
+    seasonId: string | null;
     title: string;
     label: string;
     sortKey?: number;
@@ -87,7 +88,7 @@ export function createEpisode(
     blocks?: MemoBlock[];
   },
 ): Episode {
-  mustFind(db.seasons, input.seasonId);
+  if (input.seasonId !== null) mustFind(db.seasons, input.seasonId);
   const stamp = now();
   const episode: Episode = {
     id: crypto.randomUUID(),
@@ -146,8 +147,9 @@ export function createTerm(
   return term;
 }
 
-/** 同じシーズンの最後の話の sortKey に 10 を足す */
-export function nextSortKey(db: Database, seasonId: string): number {
+/** 同じシーズンの最後の話の sortKey に 10 を足す。シーズン未定の話は並べないので、いつも 10 */
+export function nextSortKey(db: Database, seasonId: string | null): number {
+  if (seasonId === null) return 10;
   const keys = db.episodes
     .filter((item) => item.seasonId === seasonId)
     .map((item) => item.sortKey);
@@ -369,6 +371,20 @@ export function updateEpisode(
   touch(episode);
 }
 
+/** 話をシーズンの最後に入れる。null ならシーズンから外す。もう入っていれば何もしない */
+export function setEpisodeSeason(
+  db: Database,
+  episodeId: string,
+  seasonId: string | null,
+): void {
+  const episode = mustFind(db.episodes, episodeId);
+  if (seasonId !== null) mustFind(db.seasons, seasonId);
+  if (episode.seasonId === seasonId) return;
+  episode.sortKey = nextSortKey(db, seasonId);
+  episode.seasonId = seasonId;
+  touch(episode);
+}
+
 export function updateCharacter(
   db: Database,
   characterId: string,
@@ -406,6 +422,7 @@ export function moveEpisode(
   direction: -1 | 1,
 ): void {
   const episode = mustFind(db.episodes, episodeId);
+  if (episode.seasonId === null) return;
   const siblings = db.episodes
     .filter((item) => item.seasonId === episode.seasonId)
     .sort((a, b) => a.sortKey - b.sortKey);
@@ -428,7 +445,7 @@ export function moveEpisode(
   });
 }
 
-/** 話は seasonId が無いと開けないので、シーズンと一緒に消す */
+/** 話もシーズンと一緒に消す。残したい話は、先にシーズンから外す */
 export function deleteSeason(db: Database, seasonId: string): void {
   const season = mustFind(db.seasons, seasonId);
   const stamp = now();

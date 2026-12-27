@@ -223,6 +223,16 @@ describe("mergeForSync", () => {
     expect(merged.local.series.find((item) => item.id === series.id)?.seasons).toEqual([]);
   });
 
+  it("シーズン未定の話は、両方に残る", () => {
+    const { local, remote, base } = synced();
+    const episode = createEpisode(local, { seasonId: null, title: "", label: "第3話", airedOn: null });
+    const merged = mergeForSync(local, remote, base);
+    expect(merged.conflicts).toEqual([]);
+    for (const db of [merged.local, merged.remote]) {
+      expect(db.episodes.find((item) => item.id === episode.id)?.seasonId).toBeNull();
+    }
+  });
+
   it("合わせた結果をもう一度合わせても変わらない", () => {
     const { local, remote, base, season, episode } = synced();
     at("2026-10-02T00:00:00Z", () => updateSeason(local, season.id, { title: "手元" }));

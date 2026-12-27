@@ -297,6 +297,24 @@ async function main() {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
 
+    // シーズン未定の話。第2話をシーズンから外して撮る
+    console.log("  撮影中: episode-no-season");
+    await page.goto(`${baseUrl}/episodes/${second.id}`);
+    await page.getByRole("button", { name: "から外す" }).click();
+    await page.getByRole("textbox", { name: "入れるシーズン" }).fill("中二病");
+    await page.getByRole("listbox").waitFor();
+    await settle(page);
+    const noSeasonDest = join(screenshotsDir, "episode-no-season.png");
+    await page.screenshot({ path: noSeasonDest, fullPage: true });
+    console.log(`  保存完了: ${noSeasonDest}`);
+
+    console.log("  撮影中: home-no-season");
+    await page.goto(`${baseUrl}/`);
+    await settle(page);
+    const homeNoSeasonDest = join(screenshotsDir, "home-no-season.png");
+    await page.screenshot({ path: homeNoSeasonDest, fullPage: true });
+    console.log(`  保存完了: ${homeNoSeasonDest}`);
+
     // 保存したデータを読めないときの画面。キャラクターのキーだけ壊して撮る
     console.log("  撮影中: broken");
     await page.emulateMedia({ colorScheme: "dark" });

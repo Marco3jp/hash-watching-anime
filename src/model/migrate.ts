@@ -7,13 +7,14 @@
  * 移行は1段ずつ進める。v1 から v3 へは v1→v2→v3 と順に通す。
  */
 
-export const currentVersion = 3;
+export const currentVersion = 4;
 
 /** 版ごとの、保存する配列の名前。LocalStorage のキーは hash-watching-anime:<名前>:v<版> */
 export const collectionsByVersion: Record<number, readonly string[]> = {
   1: ["series", "episodes", "characters"],
   2: ["series", "seasons", "episodes", "characters"],
   3: ["series", "seasons", "episodes", "characters", "deleted", "terms"],
+  4: ["series", "seasons", "episodes", "characters", "deleted", "terms"],
 };
 
 /**
@@ -44,6 +45,11 @@ export const steps: Record<number, MigrationStep> = {
   }),
   /** 同期のために、消したページの印を置く配列を足す。v2 までに消したページの印は無い */
   2: (data) => ({ ...data, deleted: [] }),
+  /**
+   * 話の seasonId に null（シーズン未定）を許す。v3 のデータはそのまま v4 として読める。
+   * v3 のアプリは、シーズンの無い話を同期で消してしまうので、読ませないために版を分ける
+   */
+  3: (data) => data,
 };
 
 function asObject(item: unknown): Record<string, unknown> {

@@ -11,11 +11,11 @@ export function Mentions({ mentions }: { mentions: Mention[] }) {
         <li key={item.episode.id}>
           <PageLink page={item.episode} />
           <span className="block text-xs text-muted">
-            {hashName(item.season)}
+            {item.season ? hashName(item.season) : null}
             {/* 等幅の字には日本語が無いことがあるので、区切りは本文の字で出す */}
             {item.times.map((time, index) => (
               <span key={time}>
-                {index === 0 ? "・" : "、"}
+                {index > 0 ? "、" : item.season ? "・" : ""}
                 <span className="font-mono">{time}</span>
               </span>
             ))}

@@ -76,8 +76,9 @@ function CharacterView({ db, character }: { db: Database; character: Character }
                   <li key={item.episode.id}>
                     <PageLink page={item.episode} />
                     <span className="block text-xs text-muted">
-                      {hashName(item.season)}
-                      {item.note ? `・${item.note}` : ""}
+                      {[item.season ? hashName(item.season) : "", item.note]
+                        .filter(Boolean)
+                        .join("・")}
                     </span>
                   </li>
                 ))}

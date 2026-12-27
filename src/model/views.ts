@@ -28,7 +28,8 @@ export interface SeasonPlace {
 
 export interface EpisodeSidePanel {
   episode: Episode;
-  season: Season;
+  /** まだシーズンに入れていない話は null */
+  season: Season | null;
   places: SeasonPlace[];
   /** single かつ話が1本のとき、シーズンのページは分けて開かない */
   collapsed: boolean;
@@ -59,7 +60,8 @@ export interface SeriesSidePanel {
 /** 本文でそのページにリンクした話と、その行の話の中の時刻 */
 export interface Mention {
   episode: Episode;
-  season: Season;
+  /** シーズン未定の話は null */
+  season: Season | null;
   /** リンクした行の話の中の時刻。時刻の無い行は入れない。重なりは1つにする */
   times: string[];
 }
@@ -79,7 +81,7 @@ export interface TermSidePanel {
 export interface CharacterSidePanel {
   character: Character;
   roster: { season: Season; note: string }[];
-  appearances: { episode: Episode; season: Season; note: string }[];
+  appearances: { episode: Episode; season: Season | null; note: string }[];
   mentions: Mention[];
 }
 
@@ -106,11 +108,14 @@ export function buildEpisodeSidePanel(
     db.episodes.find((item) => item.id === episodeId),
     episodeId,
   );
-  const season = must(
-    db.seasons.find((item) => item.id === episode.seasonId),
-    episode.seasonId,
-  );
-  const siblings = episodesIn(db, season.id);
+  const season =
+    episode.seasonId === null
+      ? null
+      : must(
+          db.seasons.find((item) => item.id === episode.seasonId),
+          episode.seasonId,
+        );
+  const siblings = season ? episodesIn(db, season.id) : [];
   const index = siblings.findIndex((item) => item.id === episode.id);
   const characterSource =
     episode.appearances.length > 0 ? "appearance" : "roster";
@@ -120,7 +125,7 @@ export function buildEpisodeSidePanel(
           characterId: item.characterId,
           note: item.note,
         }))
-      : season.characters.map((item) => ({
+      : (season?.characters ?? []).map((item) => ({
           characterId: item.characterId,
           note: item.note,
         }));
@@ -128,8 +133,8 @@ export function buildEpisodeSidePanel(
   return {
     episode,
     season,
-    places: placesOf(db, season.id),
-    collapsed: season.unit === "single" && siblings.length === 1,
+    places: season ? placesOf(db, season.id) : [],
+    collapsed: season?.unit === "single" && siblings.length === 1,
     previous: index > 0 ? siblings[index - 1] : null,
     next:
       index >= 0 && index < siblings.length - 1 ? siblings[index + 1] : null,
@@ -138,7 +143,7 @@ export function buildEpisodeSidePanel(
       return character ? [character] : [];
     }),
     characterSource,
-    terms: sideTerms(db, season),
+    terms: season ? sideTerms(db, season) : [],
   };
 }
 
@@ -224,8 +229,8 @@ export function buildCharacterSidePanel(
       episode.appearances
         .filter((item) => item.characterId === character.id)
         .flatMap((item) => {
-          const season = db.seasons.find((candidate) => candidate.id === episode.seasonId);
-          if (!season) return [];
+          const season = db.seasons.find((candidate) => candidate.id === episode.seasonId) ?? null;
+          if (!season && episode.seasonId !== null) return [];
           return [{ episode, season, note: item.note }];
         }),
     ),
@@ -251,20 +256,33 @@ export function buildTermSidePanel(db: Database, termId: string): TermSidePanel 
 
 /**
  * 本文でそのページにリンクした話。「この話でこれが出てきた」を辿るために使う。
- * シーズンは保存の順、同じシーズンの中は話の並び。シーズンの無い話は飛ばす
+ * シーズンは保存の順、同じシーズンの中は話の並び。シーズン未定の話は最後に並べる。
+ * seasonId のシーズンが見つからない話は開けないので飛ばす
  */
 export function mentionsOf(db: Database, pageId: string): Mention[] {
-  return db.seasons.flatMap((season) =>
-    episodesIn(db, season.id).flatMap((episode) => {
-      const blocks = episode.body.blocks.filter((block) =>
-        block.runs.some((run) => run.pageId === pageId),
-      );
-      if (blocks.length === 0) return [];
-      const times = [
-        ...new Set(blocks.flatMap((block) => (block.at?.trim() ? [block.at.trim()] : []))),
-      ];
-      return [{ episode, season, times }];
-    }),
+  const rows: { episode: Episode; season: Season | null }[] = [
+    ...db.seasons.flatMap((season) =>
+      episodesIn(db, season.id).map((episode) => ({ episode, season })),
+    ),
+    ...episodesWithoutSeason(db).map((episode) => ({ episode, season: null })),
+  ];
+  return rows.flatMap(({ episode, season }) => {
+    const blocks = episode.body.blocks.filter((block) =>
+      block.runs.some((run) => run.pageId === pageId),
+    );
+    if (blocks.length === 0) return [];
+    const times = [
+      ...new Set(blocks.flatMap((block) => (block.at?.trim() ? [block.at.trim()] : []))),
+    ];
+    return [{ episode, season, times }];
+  });
+}
+
+/** シーズン未定の話。最後に直したものが先 */
+export function episodesWithoutSeason(db: Database): Episode[] {
+  return byRecent(
+    db.episodes.filter((item) => item.seasonId === null),
+    (episode) => episode.updatedAt,
   );
 }
 
