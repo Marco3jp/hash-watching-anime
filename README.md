@@ -103,9 +103,20 @@ Google Cloud（1回だけ）
 
 入れる
 
-1. `chrome://extensions` を開く
-2. 右上の「デベロッパー モード」をオンにする
-3. 「パッケージ化されていない拡張機能を読み込む」で `extension/` を選ぶ
+1. https://marco3jp.github.io/hash-watching-anime/watching-anime-extension.zip をダウンロードする
+2. zip を展開する（`watching-anime-extension` フォルダができる。入れた後も使うので、消さない場所に置く）
+3. `chrome://extensions` を開く
+4. 右上の「デベロッパー モード」をオンにする
+5. 「パッケージ化されていない拡張機能を読み込む」で `watching-anime-extension` フォルダを選ぶ
+
+リポジトリを手元に持っているなら、zip の代わりに `extension/` を選んでもよい。
+
+新しくする（自動では新しくならない）
+
+1. 同じ URL から zip をダウンロードする
+2. zip を展開し、前のフォルダと同じ場所に上書きする
+3. `chrome://extensions` で、この拡張機能の再読み込みボタンを押す
+4. 開いている dアニメストアの再生画面を読み込み直す
 
 実況ページが開かないとき（視聴ページのつくりを記録して調べる。記録はこの端末の中だけに置き、どこへも送らない）
 

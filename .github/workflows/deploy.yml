@@ -29,6 +29,7 @@ jobs:
           # Google ドライブと同期の OAuth クライアント ID。リポジトリの Variables に置く。無ければ同期を出さない
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
       - run: cp dist/index.html dist/404.html
+      - run: npm run pack-extension -- dist/watching-anime-extension.zip
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
