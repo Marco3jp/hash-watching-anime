@@ -6,11 +6,19 @@ import {
   positionOf,
 } from "../../model/playback.ts";
 import type { Episode } from "../../model/types.ts";
-import { pauseEpisode, playEpisode, seekEpisode, useClock } from "../playback.ts";
+import {
+  limitOf,
+  pauseEpisode,
+  playEpisode,
+  seekEpisode,
+  useClock,
+  useFollow,
+} from "../playback.ts";
 
 /**
  * 話のページの下に固定する時計。再生と停止、シークバー、いまの位置と話の長さ。
- * 映像は見ないので、押した時刻から数える。本文の新しい行に書き始めると、この位置が入る。
+ * 押した時刻から数える。本文の新しい行に書き始めると、この位置が入る。
+ * 拡張機能で再生画面に合わせている間は、動画についていくだけで、ここからは動かさない。
  */
 export function PlaybackBar({
   episode,
@@ -21,20 +29,27 @@ export function PlaybackBar({
 }) {
   const clock = useClock(episode.id);
   const playing = clock.startedAt !== null;
-  const duration = durationOf(episode);
+  const follow = useFollow(episode.id);
+  const duration = limitOf(episode, follow);
   const [now, setNow] = useState(() => Date.now());
   const position = positionOf(clock, now, duration);
 
-  // 再生中だけ表示を進める。最後まで行ったら止める
+  // 再生中だけ表示を進める。最後まで行ったら止める。動画に合わせている間は、止めるのも動画に任せる
   useEffect(() => {
     if (!playing) return;
     const timer = window.setInterval(() => {
       const time = Date.now();
       setNow(time);
-      if (positionOf(clock, time, duration) >= duration) pauseEpisode(episode.id, duration);
+      if (!follow && positionOf(clock, time, duration) >= duration) pauseEpisode(episode.id, duration);
     }, 200);
     return () => window.clearInterval(timer);
-  }, [playing, clock, duration, episode.id]);
+  }, [playing, clock, duration, episode.id, follow]);
+
+  // 長さを決めていない話には、動画の長さを入れる。手で決めた長さは変えない
+  const playerDuration = Math.floor(follow?.duration ?? 0);
+  useEffect(() => {
+    if (episode.duration === null && playerDuration > 0) onDuration(playerDuration);
+  });
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface">
@@ -42,6 +57,7 @@ export function PlaybackBar({
         <button
           type="button"
           aria-label={playing ? "止める" : "再生"}
+          disabled={follow !== undefined}
           onClick={() => {
             if (playing) {
               pauseEpisode(episode.id, duration);
@@ -50,7 +66,7 @@ export function PlaybackBar({
               playEpisode(episode.id, duration);
             }
           }}
-          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-theme text-on-theme transition-colors hover:bg-theme-dark hover:text-white"
+          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-theme text-on-theme transition-colors hover:bg-theme-dark hover:text-white disabled:pointer-events-none disabled:opacity-50"
         >
           {playing ? <PauseIcon /> : <PlayIcon />}
         </button>
@@ -61,16 +77,18 @@ export function PlaybackBar({
           max={duration}
           step={1}
           value={Math.floor(position)}
+          disabled={follow !== undefined}
           onChange={(event) => {
             setNow(Date.now());
             seekEpisode(episode.id, Number(event.target.value), duration);
           }}
-          className="h-9 min-w-0 flex-1 cursor-pointer accent-theme"
+          className="h-9 min-w-0 flex-1 cursor-pointer accent-theme disabled:cursor-default"
         />
+        {follow ? <span className="shrink-0 text-xs text-muted">再生画面に連動中</span> : null}
         <p className="flex shrink-0 items-center gap-1 font-mono text-sm">
           <span className="text-theme">{formatPosition(position)}</span>
           <span className="text-muted">/</span>
-          <DurationField value={duration} onCommit={onDuration} />
+          <DurationField value={durationOf(episode)} onCommit={onDuration} />
         </p>
       </div>
     </div>

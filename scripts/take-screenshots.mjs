@@ -329,6 +329,31 @@ async function main() {
     await page.screenshot({ path: noSeasonDest, fullPage: true });
     console.log(`  保存完了: ${noSeasonDest}`);
 
+    // 拡張機能の bridge.js と同じ知らせを送り、再生画面に連動しているところを撮る
+    console.log("  撮影中: episode-follow");
+    await page.goto(madeUrl);
+    await page.getByLabel("再生位置").waitFor();
+    await page.evaluate(() => {
+      const state = {
+        playerId: 1,
+        url: "https://animestore.docomo.ne.jp/animestore/sc_d_pc?partId=00000008",
+        position: 670,
+        playing: true,
+        rate: 1,
+        duration: 1421,
+        at: Date.now(),
+      };
+      window.postMessage(
+        { channel: "hash-watching-anime:player", to: "page", body: { type: "state", state } },
+        location.origin,
+      );
+    });
+    await page.getByText("再生画面に連動中").waitFor();
+    await settle(page);
+    const followDest = join(screenshotsDir, "episode-follow.png");
+    await page.screenshot({ path: followDest, fullPage: true });
+    console.log(`  保存完了: ${followDest}`);
+
     console.log("  撮影中: home-no-season");
     await page.goto(`${baseUrl}/`);
     await settle(page);
