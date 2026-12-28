@@ -12,7 +12,7 @@ async function findPlaying() {
     tabs.map((tab) =>
       chrome.tabs.sendMessage(tab.id, { type: "playing" }).then(
         (episode) => (episode ? [{ playerId: tab.id, episode }] : []),
-        // open.js の入っていないタブ
+        // player.js の入っていないタブ
         () => [],
       ),
     ),

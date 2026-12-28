@@ -1,5 +1,6 @@
 /**
- * 話の再生位置を数える時計。映像は見ないので、再生と停止を押した時刻から数える。
+ * 話の再生位置を数える時計。再生と停止を押した時刻から数える。
+ * 拡張機能があれば、再生画面の動画の状態から作る（playerState.ts）。
  * 再生位置は保存しない。話の長さだけ episode.duration に持つ。
  */
 
@@ -13,18 +14,19 @@ export function durationOf(episode: { duration: number | null }): number {
 
 /**
  * 時計の状態。base は止めたときの位置（秒）、startedAt は再生を始めた現実の時刻（ミリ秒）。
- * startedAt が null なら止まっている。
+ * startedAt が null なら止まっている。rate は速さで、手で動かす時計はいつも 1。
  */
 export interface Clock {
   base: number;
   startedAt: number | null;
+  rate: number;
 }
 
-export const STOPPED: Clock = { base: 0, startedAt: null };
+export const STOPPED: Clock = { base: 0, startedAt: null, rate: 1 };
 
 /** now の時点の位置。長さを超えたら長さで止める */
 export function positionOf(clock: Clock, now: number, duration: number): number {
-  const elapsed = clock.startedAt === null ? 0 : Math.max(0, now - clock.startedAt) / 1000;
+  const elapsed = clock.startedAt === null ? 0 : (Math.max(0, now - clock.startedAt) / 1000) * clock.rate;
   return Math.min(duration, Math.max(0, clock.base + elapsed));
 }
 
@@ -32,18 +34,18 @@ export function play(clock: Clock, now: number, duration: number): Clock {
   if (clock.startedAt !== null) return clock;
   const base = positionOf(clock, now, duration);
   // 最後まで行っていたら頭から
-  return { base: base >= duration ? 0 : base, startedAt: now };
+  return { base: base >= duration ? 0 : base, startedAt: now, rate: 1 };
 }
 
 export function pause(clock: Clock, now: number, duration: number): Clock {
   if (clock.startedAt === null) return clock;
-  return { base: positionOf(clock, now, duration), startedAt: null };
+  return { base: positionOf(clock, now, duration), startedAt: null, rate: 1 };
 }
 
 /** 位置を動かす。再生中なら再生したまま */
 export function seek(clock: Clock, position: number, now: number, duration: number): Clock {
   const base = Math.min(duration, Math.max(0, position));
-  return { base, startedAt: clock.startedAt === null ? null : now };
+  return { base, startedAt: clock.startedAt === null ? null : now, rate: clock.rate };
 }
 
 /** 一度も動かしていない時計。本文の行に位置を入れない */

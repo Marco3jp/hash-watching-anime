@@ -54,27 +54,31 @@ describe("時計", () => {
     const playing = play(STOPPED, 1000, 1440);
     expect(positionOf(playing, 11_000, 1440)).toBe(10);
     const paused = pause(playing, 11_000, 1440);
-    expect(paused).toEqual({ base: 10, startedAt: null });
+    expect(paused).toEqual({ base: 10, startedAt: null, rate: 1 });
     expect(positionOf(paused, 99_000, 1440)).toBe(10);
   });
 
   it("長さを超えたら長さで止まり、もう一度再生すると頭から", () => {
-    const playing = play({ base: 1430, startedAt: null }, 0, 1440);
+    const playing = play({ base: 1430, startedAt: null, rate: 1 }, 0, 1440);
     expect(positionOf(playing, 60_000, 1440)).toBe(1440);
     const ended = pause(playing, 60_000, 1440);
-    expect(play(ended, 70_000, 1440)).toEqual({ base: 0, startedAt: 70_000 });
+    expect(play(ended, 70_000, 1440)).toEqual({ base: 0, startedAt: 70_000, rate: 1 });
   });
 
   it("位置を動かしても、再生中なら再生したまま", () => {
     const playing = play(STOPPED, 0, 1440);
     const moved = seek(playing, 600, 5000, 1440);
     expect(positionOf(moved, 6000, 1440)).toBe(601);
-    expect(seek(STOPPED, 2000, 0, 1440)).toEqual({ base: 1440, startedAt: null });
+    expect(seek(STOPPED, 2000, 0, 1440)).toEqual({ base: 1440, startedAt: null, rate: 1 });
+  });
+
+  it("速さに合わせて進む", () => {
+    expect(positionOf({ base: 60, startedAt: 0, rate: 1.5 }, 10_000, 1440)).toBe(75);
   });
 
   it("一度も動かしていない時計だけ untouched", () => {
     expect(isUntouched(STOPPED)).toBe(true);
     expect(isUntouched(play(STOPPED, 0, 1440))).toBe(false);
-    expect(isUntouched({ base: 5, startedAt: null })).toBe(false);
+    expect(isUntouched({ base: 5, startedAt: null, rate: 1 })).toBe(false);
   });
 });

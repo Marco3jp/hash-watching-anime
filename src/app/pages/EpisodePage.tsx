@@ -35,6 +35,7 @@ import { SeasonTerms } from "../components/SeasonTerms.tsx";
 import { TitleFields } from "../components/TitleFields.tsx";
 import { dateLabel, pageName, paths, hashName, weekdayOf } from "../paths.ts";
 import { currentTime } from "../playback.ts";
+import { useFollowPlayer } from "../playerLink.ts";
 import { useDatabase, useStore } from "../store.ts";
 
 export function EpisodePage() {
@@ -59,6 +60,7 @@ function EpisodeView({
   const store = useStore();
   const navigate = useNavigate();
   const panel = buildEpisodeSidePanel(db, episode.id);
+  useFollowPlayer(episode);
   const update = (patch: Parameters<typeof updateEpisode>[2]) =>
     store.update((draft) => updateEpisode(draft, episode.id, patch));
   // 「第1話カーマイン」を話数か題名の欄に貼ったら、分けて両方に入れる
