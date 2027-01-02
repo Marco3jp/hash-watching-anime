@@ -5,11 +5,15 @@ import {
   addSeasonCharacter,
   cleanAliases,
   createEpisode,
+  createSeason,
   deleteCharacter,
   deleteSeason,
+  emptyDatabase,
+  isInNumberOrder,
   moveEpisode,
   nextSortKey,
   setEpisodeSeason,
+  sortEpisodesByNumber,
   updateCharacter,
 } from "./records.ts";
 import { hasExactName, matchedName, searchPages, suggestPages } from "./search.ts";
@@ -73,10 +77,15 @@ describe("シーズン未定の話", () => {
     });
   });
 
-  it("後からシーズンの最後に入れられ、外すと未定に戻る", () => {
+  it("後からシーズンの話数の位置に入れられ、外すと未定に戻る", () => {
     const { db, tv1, episode } = loose();
     setEpisodeSeason(db, episode.id, tv1.id);
-    expect(episodesIn(db, tv1.id).at(-1)?.id).toBe(episode.id);
+    expect(episodesIn(db, tv1.id).map((item) => item.label)).toEqual([
+      "第1話",
+      "第2話",
+      "第3話",
+      "最終話",
+    ]);
     expect(episodesWithoutSeason(db)).toEqual([]);
     setEpisodeSeason(db, episode.id, null);
     expect(episode.seasonId).toBeNull();
@@ -155,6 +164,68 @@ describe("moveEpisode", () => {
     expect(episodesIn(db, tv1.id).slice(-2).map((item) => item.label)).toEqual(["B", "A"]);
     const keys = episodesIn(db, tv1.id).map((item) => item.sortKey);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe("話数の順", () => {
+  function season(labels: string[], keys?: number[]) {
+    const db = emptyDatabase();
+    const { id } = createSeason(db, { title: "作品", unit: "serial" });
+    labels.forEach((label, index) =>
+      createEpisode(db, {
+        seasonId: id,
+        title: "",
+        label,
+        sortKey: keys?.[index] ?? (index + 1) * 10,
+        airedOn: null,
+      }),
+    );
+    const add = (label: string) => {
+      const episode = createEpisode(db, { seasonId: null, title: "", label, airedOn: null });
+      setEpisodeSeason(db, episode.id, id);
+    };
+    const labelsNow = () => episodesIn(db, id).map((item) => item.label);
+    return { db, id, add, labelsNow };
+  }
+
+  it("どの順に入れても話数の順に並ぶ", () => {
+    const { add, labelsNow } = season([]);
+    for (const label of ["第10話", "第2話", "最終話", "第1話", "第3話", "第2.5話"]) add(label);
+    expect(labelsNow()).toEqual(["第1話", "第2話", "第2.5話", "第3話", "第10話", "最終話"]);
+  });
+
+  it("話数を読めない話は最後に入り、同じ話数は後ろに入る", () => {
+    const { add, labelsNow } = season(["第1話", "第2話"]);
+    add("総集編");
+    add("#1");
+    expect(labelsNow()).toEqual(["第1話", "#1", "第2話", "総集編"]);
+  });
+
+  it("差し込むとき、ほかの話は直したことにしない", () => {
+    const { db, add } = season(["第1話", "第3話"]);
+    const before = structuredClone(db.episodes);
+    add("第2話");
+    expect(db.episodes.slice(0, 2)).toEqual(before);
+  });
+
+  it("前後の sortKey が同じでも間に入る", () => {
+    const { add, labelsNow } = season(["第1話", "第3話"], [10, 10]);
+    add("第2話");
+    expect(labelsNow()).toEqual(["第1話", "第2話", "第3話"]);
+  });
+
+  it("崩れた並びを直す。話数を読めない話は前の話に付いて動く", () => {
+    const { db, id, labelsNow } = season(["第3話", "総集編", "最終話", "第1話", "第2話"]);
+    expect(isInNumberOrder(db, id)).toBe(false);
+    sortEpisodesByNumber(db, id);
+    expect(labelsNow()).toEqual(["第1話", "第2話", "第3話", "総集編", "最終話"]);
+    expect(isInNumberOrder(db, id)).toBe(true);
+  });
+
+  it("sortKey が重なっていても直す", () => {
+    const { db, id, labelsNow } = season(["第2話", "第1話", "第3話"], [10, 10, 10]);
+    sortEpisodesByNumber(db, id);
+    expect(labelsNow()).toEqual(["第1話", "第2話", "第3話"]);
   });
 });
 

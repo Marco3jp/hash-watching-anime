@@ -85,7 +85,7 @@ export interface Episode extends PageFields {
   seasonId: string | null;
   /** 表示用の話数。「第1話」「本編」 */
   label: string;
-  /** 同じシーズン内の並び。間に足せるよう 10, 20, 30 と空ける */
+  /** 同じシーズン内の並び。間に足せるよう 10, 20, 30 と空ける。話の間に差し込むと小数や 0 以下にもなる */
   sortKey: number;
   /** 放送日・公開日。視聴日ではない。不明なら null。YYYY-MM-DD */
   airedOn: string | null;

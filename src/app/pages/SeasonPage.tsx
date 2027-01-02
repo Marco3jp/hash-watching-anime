@@ -7,8 +7,10 @@ import {
   createEpisode,
   createSeries,
   deleteSeason,
+  isInNumberOrder,
   moveEpisode,
   removeSeasonCharacter,
+  sortEpisodesByNumber,
   updateSeason,
   updateCharacter,
   updateSeasonCharacter,
@@ -92,7 +94,7 @@ function SeasonView({ db, season }: { db: Database; season: Season }) {
             <SeasonSeries db={db} season={season} places={panel.places} />
           </SideBlock>
           <SideBlock title="話">
-            <EpisodeList season={season} episodes={panel.episodes} />
+            <EpisodeList db={db} season={season} episodes={panel.episodes} />
           </SideBlock>
           <SideBlock title="キャラクター名簿">
             <Roster db={db} season={season} />
@@ -141,7 +143,15 @@ function SeasonSeries({
   );
 }
 
-function EpisodeList({ season, episodes }: { season: Season; episodes: Episode[] }) {
+function EpisodeList({
+  db,
+  season,
+  episodes,
+}: {
+  db: Database;
+  season: Season;
+  episodes: Episode[];
+}) {
   const store = useStore();
   const navigate = useNavigate();
   const [label, setLabel] = useState("");
@@ -178,11 +188,11 @@ function EpisodeList({ season, episodes }: { season: Season; episodes: Episode[]
       {episodes.length === 0 ? null : (
         <ol className="space-y-0.5">
           {episodes.map((episode, index) => (
-            <li key={episode.id} className="group flex items-center gap-1">
+            <li key={episode.id} className="flex items-center gap-1">
               <span className="min-w-0 flex-1">
                 <PageLink page={episode} />
               </span>
-              <span className="flex shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+              <span className="flex shrink-0">
                 <MoveButton
                   label={`${episode.label} を前へ`}
                   disabled={index === 0}
@@ -201,6 +211,15 @@ function EpisodeList({ season, episodes }: { season: Season; episodes: Episode[]
             </li>
           ))}
         </ol>
+      )}
+      {isInNumberOrder(db, season.id) ? null : (
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() => store.update((draft) => sortEpisodesByNumber(draft, season.id))}
+        >
+          話数順に並べる
+        </button>
       )}
       <form onSubmit={onSubmit} className="flex items-center gap-2">
         <input
