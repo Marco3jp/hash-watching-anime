@@ -1,3 +1,4 @@
+import { episodeNumberOf } from "./episodeNumber.ts";
 import type {
   Appearance,
   Character,
@@ -91,6 +92,7 @@ export function createEpisode(
 ): Episode {
   if (input.seasonId !== null) mustFind(db.seasons, input.seasonId);
   const stamp = now();
+  const sortKey = input.sortKey ?? sortKeyFor(db, input.seasonId, input);
   const episode: Episode = {
     id: crypto.randomUUID(),
     kind: "episode",
@@ -99,7 +101,7 @@ export function createEpisode(
     body: { blocks: input.blocks ?? [] },
     seasonId: input.seasonId,
     label: input.label.trim(),
-    sortKey: input.sortKey ?? nextSortKey(db, input.seasonId),
+    sortKey,
     airedOn: input.airedOn,
     duration: null,
     appearances: [],
@@ -156,6 +158,56 @@ export function nextSortKey(db: Database, seasonId: string | null): number {
     .filter((item) => item.seasonId === seasonId)
     .map((item) => item.sortKey);
   return keys.length === 0 ? 10 : Math.max(...keys) + 10;
+}
+
+/**
+ * シーズンに入れる話の sortKey。話数を読めれば、それより大きい話数の話の手前。
+ * 話数を読めないか、大きい話数の話が無ければ最後。
+ * 間に入る数が無いときは、入っている話を 10, 20, 30 と振り直す
+ */
+function sortKeyFor(
+  db: Database,
+  seasonId: string | null,
+  episode: { label: string; title: string },
+): number {
+  const number = episodeNumberOf(episode);
+  if (seasonId === null || number === null) return nextSortKey(db, seasonId);
+  const siblings = siblingsIn(db, seasonId);
+  const index = siblings.findIndex((item) => {
+    const other = episodeNumberOf(item);
+    return other !== null && other > number;
+  });
+  if (index === -1) return nextSortKey(db, seasonId);
+  const between = () =>
+    index === 0
+      ? siblings[0].sortKey - 10
+      : (siblings[index - 1].sortKey + siblings[index].sortKey) / 2;
+  const sortKey = between();
+  const fits =
+    sortKey < siblings[index].sortKey &&
+    (index === 0 || sortKey > siblings[index - 1].sortKey);
+  if (fits) return sortKey;
+  renumber(siblings);
+  return between();
+}
+
+function siblingsIn(db: Database, seasonId: string): Episode[] {
+  return db.episodes
+    .filter((item) => item.seasonId === seasonId)
+    .sort((a, b) => a.sortKey - b.sortKey);
+}
+
+/** 渡した順に 10, 20, 30 と振る。変わった話だけ直したことにする */
+function renumber(episodes: Episode[]): void {
+  setSortKeys(episodes, episodes.map((_, position) => (position + 1) * 10));
+}
+
+function setSortKeys(episodes: Episode[], keys: number[]): void {
+  episodes.forEach((item, position) => {
+    if (item.sortKey === keys[position]) return;
+    item.sortKey = keys[position];
+    touch(item);
+  });
 }
 
 /** 名簿の最後に足す。同じキャラクターがもう入っていれば、その行を返す */
@@ -383,7 +435,7 @@ export function setEpisodeSource(
   touch(episode);
 }
 
-/** 話をシーズンの最後に入れる。null ならシーズンから外す。もう入っていれば何もしない */
+/** 話をシーズンに入れる。位置は sortKeyFor。null ならシーズンから外す。もう入っていれば何もしない */
 export function setEpisodeSeason(
   db: Database,
   episodeId: string,
@@ -392,7 +444,7 @@ export function setEpisodeSeason(
   const episode = mustFind(db.episodes, episodeId);
   if (seasonId !== null) mustFind(db.seasons, seasonId);
   if (episode.seasonId === seasonId) return;
-  episode.sortKey = nextSortKey(db, seasonId);
+  episode.sortKey = sortKeyFor(db, seasonId, episode);
   episode.seasonId = seasonId;
   touch(episode);
 }
@@ -435,9 +487,7 @@ export function moveEpisode(
 ): void {
   const episode = mustFind(db.episodes, episodeId);
   if (episode.seasonId === null) return;
-  const siblings = db.episodes
-    .filter((item) => item.seasonId === episode.seasonId)
-    .sort((a, b) => a.sortKey - b.sortKey);
+  const siblings = siblingsIn(db, episode.seasonId);
   const index = siblings.indexOf(episode);
   const other = siblings[index + direction];
   if (!other) return;
@@ -449,12 +499,36 @@ export function moveEpisode(
   }
   siblings[index] = other;
   siblings[index + direction] = episode;
-  siblings.forEach((item, position) => {
-    const sortKey = (position + 1) * 10;
-    if (item.sortKey === sortKey) return;
-    item.sortKey = sortKey;
-    touch(item);
-  });
+  renumber(siblings);
+}
+
+/** 話数の順に並べた話。話数を読めない話は、いま前にある話に付いて動く */
+function inNumberOrder(episodes: Episode[]): Episode[] {
+  const groups: { number: number; episodes: Episode[] }[] = [];
+  for (const episode of episodes) {
+    const number = episodeNumberOf(episode);
+    const last = groups.at(-1);
+    if (number === null && last) last.episodes.push(episode);
+    else groups.push({ number: number ?? -Infinity, episodes: [episode] });
+  }
+  // Infinity 同士の引き算は NaN になるので、大小で比べる
+  return groups
+    .sort((a, b) => (a.number === b.number ? 0 : a.number < b.number ? -1 : 1))
+    .flatMap((group) => group.episodes);
+}
+
+export function isInNumberOrder(db: Database, seasonId: string): boolean {
+  const siblings = siblingsIn(db, seasonId);
+  return inNumberOrder(siblings).every((item, index) => item === siblings[index]);
+}
+
+/** シーズンの話を話数の順に並べ直す。位置の変わらない話は、なるべく直したことにしない */
+export function sortEpisodesByNumber(db: Database, seasonId: string): void {
+  const siblings = siblingsIn(db, seasonId);
+  const ordered = inNumberOrder(siblings);
+  const keys = siblings.map((item) => item.sortKey);
+  if (new Set(keys).size === keys.length) setSortKeys(ordered, keys);
+  else renumber(ordered);
 }
 
 /** 話もシーズンと一緒に消す。残したい話は、先にシーズンから外す */
